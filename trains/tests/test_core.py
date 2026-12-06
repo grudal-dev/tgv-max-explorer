@@ -204,3 +204,61 @@ class ViewTests(TestCase):
         })
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Alert.objects.exists())
+
+
+class AutoSyncTests(TestCase):
+    def setUp(self):
+        from trains.services import autosync
+        self.autosync = autosync
+        autosync._last_check = 0.0
+
+    def _run(self, **kw):
+        from trains.models import SyncRun
+        run = SyncRun.objects.create(**kw)
+        return run
+
+    @override_settings(AUTO_SYNC_MAX_AGE_HOURS=12, AUTO_SYNC_RETRY_MINUTES=30)
+    def test_needs_sync(self):
+        from trains.models import SyncRun
+        now = timezone.now()
+        self.assertTrue(self.autosync.needs_sync(now))  # aucune donnée
+        run = self._run(source="api", ok=True)
+        self.assertFalse(self.autosync.needs_sync(now))  # fraîche
+        SyncRun.objects.filter(pk=run.pk).update(started_at=now - timedelta(hours=13))
+        self.assertTrue(self.autosync.needs_sync(now))  # trop vieille
+        self._run(source="api", ok=False)
+        self.assertFalse(self.autosync.needs_sync(now))  # échec récent : on attend
+
+    @override_settings(AUTO_SYNC_MAX_AGE_HOURS=12)
+    def test_demo_data_never_overwritten(self):
+        from trains.models import SyncRun
+        run = self._run(source="demo", ok=True)
+        SyncRun.objects.filter(pk=run.pk).update(started_at=timezone.now() - timedelta(days=10))
+        self.assertFalse(self.autosync.needs_sync())
+
+    @override_settings(AUTO_SYNC_ENABLED=True, AUTO_SYNC_MAX_AGE_HOURS=12)
+    def test_page_visit_starts_background_sync_once(self):
+        with mock.patch.object(self.autosync.threading, "Thread") as thread:
+            self.client.get(reverse("trains:about"))
+            self.client.get(reverse("trains:about"))
+        thread.assert_called_once()
+        thread.return_value.start.assert_called_once()
+        self.autosync._running.clear()
+
+    @override_settings(AUTO_SYNC_ENABLED=False)
+    def test_disabled(self):
+        with mock.patch.object(self.autosync.threading, "Thread") as thread:
+            self.client.get(reverse("trains:about"))
+        thread.assert_not_called()
+
+    def test_run_imports_and_records(self):
+        from trains.models import SyncRun
+        d = timezone.localdate() + timedelta(days=1)
+        records = [rec(d, "9", "STRASBOURG", "PARIS (intramuros)", "08:00", "09:46")]
+        with mock.patch("trains.services.sncf.fetch_records", return_value=records), \
+             mock.patch("trains.services.autosync.connection"):
+            self.autosync._running.set()
+            self.autosync._run()
+        self.assertFalse(self.autosync.is_running())
+        self.assertTrue(SyncRun.objects.filter(ok=True, source="api").exists())
+        self.assertEqual(Trip.objects.filter(date=d).count(), 1)

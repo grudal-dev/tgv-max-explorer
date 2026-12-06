@@ -54,8 +54,18 @@ fictif mais réaliste sur 30 jours.
 
 ### Synchronisation automatique
 
-La SNCF met le jeu à jour tôt le matin. Une synchro par jour suffit pour la carte. Pour les
-alertes, deux synchros par jour donnent une meilleure réactivité.
+Rien à faire : quand quelqu'un ouvre le site et que les données ont plus de **12 h**,
+l'app relance la synchro SNCF en arrière-plan (environ 1 min). La page s'affiche tout de suite
+avec les anciennes données, l'en-tête indique « Mise à jour en cours… » (pastille orange si les
+données ont plus de 24 h), et la visite suivante montre les nouvelles.
+
+Réglages dans `.env` : `AUTO_SYNC_MAX_AGE_HOURS=12` (délai), `AUTO_SYNC=false` (désactiver).
+Après un échec (API indisponible), l'app attend 30 min avant de réessayer. Les données de
+démonstration (`load_demo_data`) ne sont jamais écrasées automatiquement.
+
+Une tâche planifiée reste utile pour les **alertes** : elles ne partent que lors d'une synchro,
+donc sans visite, pas d'alerte. La SNCF met le jeu à jour tôt le matin ; deux synchros par jour
+suffisent.
 
 - **macOS / Linux** (`crontab -e`) :
   ```
