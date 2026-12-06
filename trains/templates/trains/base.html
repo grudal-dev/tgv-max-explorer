@@ -27,8 +27,10 @@
     </nav>
     {% endwith %}
     <div class="sync" title="Dernière synchronisation des données">
-      {% if last_sync %}
-        <span class="dot dot-ok"></span> Données du {{ last_sync.finished_at|date:"d/m à H:i" }}{% if last_sync.source == "demo" %} <em>(démo)</em>{% endif %}
+      {% if sync_running %}
+        <span class="dot dot-busy"></span> Mise à jour en cours…
+      {% elif last_sync %}
+        <span class="dot {% if sync_stale %}dot-stale{% else %}dot-ok{% endif %}"></span> Données du {{ last_sync.finished_at|date:"d/m à H:i" }}{% if last_sync.source == "demo" %} <em>(démo)</em>{% endif %}
       {% else %}
         <span class="dot dot-ko"></span> Aucune donnée
       {% endif %}

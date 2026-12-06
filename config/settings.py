@@ -4,6 +4,7 @@ Configuration via variables d'environnement (voir .env.example).
 """
 
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -53,6 +54,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "trains.services.autosync.AutoSyncMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -80,6 +82,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / os.environ.get("SQLITE_PATH", "db.sqlite3"),
+        # La synchro automatique écrit pendant que le site lit : on attend un peu
+        # plutôt que d'échouer avec « database is locked ».
+        "OPTIONS": {"timeout": 30},
     }
 }
 
@@ -120,6 +125,11 @@ TGVMAX_API_BASE = os.environ.get(
     "TGVMAX_API_BASE", "https://ressources.data.sncf.com/api/explore/v2.1"
 )
 TGVMAX_DATASET = os.environ.get("TGVMAX_DATASET", "tgvmax")
+# Synchro automatique : si la dernière synchro a plus de N heures, une visite
+# la relance en arrière-plan. 0 = désactivée (tâche planifiée à la place).
+AUTO_SYNC_MAX_AGE_HOURS = float(os.environ.get("AUTO_SYNC_MAX_AGE_HOURS", 12))
+AUTO_SYNC_RETRY_MINUTES = int(os.environ.get("AUTO_SYNC_RETRY_MINUTES", 30))
+AUTO_SYNC_ENABLED = env_bool("AUTO_SYNC", True) and "test" not in sys.argv[1:2]
 # Correspondances : temps minimum / maximum en gare (minutes)
 CONNECTION_MIN_MINUTES = int(os.environ.get("CONNECTION_MIN_MINUTES", 20))
 CONNECTION_MAX_MINUTES = int(os.environ.get("CONNECTION_MAX_MINUTES", 120))

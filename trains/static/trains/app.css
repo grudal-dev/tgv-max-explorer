@@ -49,6 +49,10 @@ pre { background: #0f1830; color: #e8ecf6; padding: 10px 12px; border-radius: 8p
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot-ok { background: #36d399; box-shadow: 0 0 0 3px rgba(54, 211, 153, .2); }
 .dot-ko { background: #f87272; }
+.dot-stale { background: #fbbd23; }
+.dot-busy { background: #3abff8; animation: dot-pulse 1.2s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot-busy { animation: none; } }
 
 /* --- Layout carte --- */
 .app-map { overflow: hidden; }
